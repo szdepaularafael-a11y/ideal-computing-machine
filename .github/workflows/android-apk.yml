@@ -1,0 +1,52 @@
+name: Build NEXUS REBOOT X Debug APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK (Fixes sdkmanager --licenses pipe failure)
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '12266719'
+
+      - name: Accept Android SDK Licenses Safely
+        shell: bash
+        run: |
+          set +o pipefail
+          mkdir -p "$ANDROID_HOME/licenses"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Grant gradlew execution permission
+        run: chmod +x ./gradlew
+
+      - name: Run Unit Tests
+        run: ./gradlew testDebugUnitTest
+
+      - name: Assemble Debug APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Upload NEXUS REBOOT X Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXUS-REBOOT-X-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

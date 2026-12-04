@@ -1,0 +1,58 @@
+package com.nexus.rebootx
+
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.os.Handler
+import android.os.Looper
+import android.service.wallpaper.WallpaperService
+import android.view.SurfaceHolder
+
+class NexusWallpaperService : WallpaperService() {
+    override fun onCreateEngine(): Engine = VoxelEngine()
+
+    inner class VoxelEngine : Engine() {
+        private val handler = Handler(Looper.getMainLooper())
+        private var visible = false
+        private var phase = 0f
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val drawRunner = object : Runnable {
+            override fun run() {
+                drawFrame()
+                if (visible) handler.postDelayed(this, 33L)
+            }
+        }
+
+        override fun onVisibilityChanged(visible: Boolean) {
+            this.visible = visible
+            if (visible) handler.post(drawRunner) else handler.removeCallbacks(drawRunner)
+        }
+
+        override fun onDestroy() {
+            super.onDestroy()
+            handler.removeCallbacks(drawRunner)
+        }
+
+        private fun drawFrame() {
+            val holder: SurfaceHolder = surfaceHolder
+            var canvas: Canvas? = null
+            try {
+                canvas = holder.lockCanvas()
+                if (canvas != null) {
+                    canvas.drawColor(Color.rgb(7, 17, 36))
+                    phase += 0.04f
+                    val cols = 6
+                    val size = canvas.width / cols.toFloat()
+                    for (x in 0 until cols) {
+                        val yOffset = (kotlin.math.sin(phase + x * 0.7f) * 28f)
+                        paint.color = if (x % 2 == 0) Color.rgb(0, 229, 255) else Color.rgb(101, 230, 28)
+                        paint.alpha = 48
+                        canvas.drawRect(x * size + 8f, canvas.height * 0.65f + yOffset, (x + 1) * size - 8f, canvas.height * 0.65f + yOffset + size * 0.8f, paint)
+                    }
+                }
+            } finally {
+                if (canvas != null) holder.unlockCanvasAndPost(canvas)
+            }
+        }
+    }
+}
